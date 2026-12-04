@@ -62,6 +62,8 @@ async function work(button, action) {
 }
 const platformName = value => value === 'ios' ? 'iPhone / iPad' : 'Android';
 const providerName = value => ({paypal:'PayPal',paystack:'Paystack',flutterwave:'Flutterwave',nowpayments:'crypto'}[value] || value);
+const checkoutProviders = new Set(['nowpayments', 'paypal', 'paystack']);
+const checkoutCurrency = provider => provider === 'paystack' ? 'NGN' : 'GBP';
 function keyApi(value,action,data={}) {
   return value === 'ios' ? api({'keys.checkout':'checkout','keys.check':'check',account:'account'}[action] || action,{...data,platform:'ios'},IOS_ENDPOINT)
     : api(action,{...data,platform:'android'});
@@ -69,12 +71,12 @@ function keyApi(value,action,data={}) {
 function selectedProvider() { return document.querySelector('[name=provider]:checked')?.value; }
 function currentPrices() {
   if(platform === 'ios') return iosCatalog ? {...iosCatalog.prices,enabled:iosCatalog.enabled,maxQuantity:1,
-    providers:iosCatalog.providers || []} : null;
+    providers:(iosCatalog.providers || []).filter(provider => checkoutProviders.has(provider))} : null;
   return platform === 'android' && catalog ? {...catalog.keys,providers:['nowpayments','paystack',...(catalog.keys.paypalAvailable?['paypal']:[])]} : null;
 }
 function quote() {
   const prices = currentPrices();
-  show('flutterwave-option',platform === 'ios');show('paystack-option',platform !== 'ios');
+  show('paystack-option',Boolean(prices?.providers.includes('paystack')));
   show('ios-quantity-note',platform === 'ios');
   $('quantity').max = prices?.maxQuantity || 50;$('quantity').disabled = working || platform === 'ios';
   if(platform === 'ios') $('quantity').value = '1';
@@ -83,7 +85,7 @@ function quote() {
     const available = document.querySelector(`[name=provider][value="${prices.providers[0]}"]`);if(available) available.checked=true;
   }
   const provider=selectedProvider(),unit=prices?.[provider],quantity=Number($('quantity').value);
-  const currency=['paystack','flutterwave'].includes(provider)?'NGN':'GBP';
+  const currency=checkoutCurrency(provider);
   $('key-currency').textContent = `${currency} / ${platform ? platformName(platform)+' key' : 'key'}`;
   $('key-price').textContent = Number.isFinite(unit)?money(unit,currency):'—';
   $('key-total').textContent = Number.isFinite(unit)?money(unit*(Number.isInteger(quantity)&&quantity>=1?quantity:1),currency):'—';
@@ -92,8 +94,7 @@ function quote() {
   $('platform-consent').textContent = platform ? `I am buying an ${platformName(platform)} key for ${platformName(platform)} only.` : 'I have selected the correct phone platform.';
   $('paypal-note').textContent = prices?.providers.includes('paypal')?'Card or PayPal account':'Currently unavailable';
   show('crypto-note',Boolean(platform)&&provider === 'nowpayments');
-  show('paystack-note',Boolean(platform)&&['paystack','flutterwave'].includes(provider));
-  $('paystack-note').textContent = `${provider === 'flutterwave' ? 'Flutterwave' : 'Paystack'} checkout is in naira. For an international card, your bank handles currency conversion and may charge conversion fees.`;
+  show('paystack-note',prices?.providers.includes(provider) && provider === 'paystack');
   const enabled=Boolean(prices?.enabled && prices.providers.includes(provider));
   $('buy-keys').disabled = working || !enabled;
   $('buy-keys').textContent = !platform?'Choose Android or iPhone':enabled?`Buy ${platformName(platform)} ${quantity === 1 ? 'key' : 'keys'} with ${providerName(provider)}`:'Key sales currently unavailable';
@@ -123,7 +124,7 @@ function safeCheckout(url) {
         params.getAll('token').length === 1 && /^[a-f0-9]{64}$/.test(params.get('token') || '');
     }
     return u.hostname === 'nowpayments.io' && /^\/payment\/?$/.test(u.pathname) || u.hostname === 'www.paypal.com' && /^\/checkoutnow\/?$/.test(u.pathname) ||
-      u.hostname === 'checkout.flutterwave.com' && /^\/v3\/hosted\/pay\/[^/]+$/.test(u.pathname) || u.hostname === 'checkout.paystack.com' && !u.search && !u.hash && /^\/[A-Za-z0-9_-]{3,200}$/.test(u.pathname);
+      u.hostname === 'checkout.paystack.com' && !u.search && !u.hash && /^\/[A-Za-z0-9_-]{3,200}$/.test(u.pathname);
   } catch { return false; }
 }
 function checkoutWindow() {
@@ -160,11 +161,12 @@ function renderOrders(orders) {
   orders.forEach(order => {
     if (keyCheckoutRequest?.orderId === order.orderId && ['finished', 'refunded', 'expired', 'failed'].includes(order.paymentStatus)) keyCheckoutRequest = null;
     const row = node('article', null, 'order-item'), info = node('div'), actions = node('div', null, 'order-actions');
-    info.append(node('strong', `${platformName(order.platform)} · ${order.quantity} key${order.quantity === 1 ? '' : 's'} / ${money(order.priceAmount, order.priceCurrency?.toUpperCase() || (order.provider === 'paystack' ? 'NGN' : 'GBP'))}`),
+    const currency = order.priceCurrency?.toUpperCase() || (order.provider === 'flutterwave' ? 'NGN' : checkoutCurrency(order.provider));
+    info.append(node('strong', `${platformName(order.platform)} · ${order.quantity} key${order.quantity === 1 ? '' : 's'} / ${money(order.priceAmount, currency)}`),
       node('p', `${providerName(order.provider)} · ${date(order.createdAtMillis)}`), node('p', order.orderId));
     actions.append(node('span', statusNames[order.paymentStatus] || order.paymentStatus, 'status-badge'));
     if (!['finished', 'refunded', 'expired', 'failed'].includes(order.paymentStatus)) {
-      if (safeCheckout(order.invoiceUrl)) { const link = node('a', 'Continue payment', 'plain-link'); link.href = order.invoiceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; actions.append(link); }
+      if (checkoutProviders.has(order.provider) && safeCheckout(order.invoiceUrl)) { const link = node('a', 'Continue payment', 'plain-link'); link.href = order.invoiceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; actions.append(link); }
       const check = node('button', 'Check payment', 'button small outline'); check.type = 'button';
       check.onclick = () => work(check, async () => { const result = await keyApi(order.platform,'keys.check', { orderId: order.orderId }); await loadAccount();
         notice(result.issued ? 'Payment verified. Your keys are ready in My keys.' : result.verification === 'unavailable' ? 'Provider verification is unavailable. Do not pay again; retry shortly.' : 'Payment checked. Keys appear once the full payment is verified.'); }); actions.append(check);
@@ -273,14 +275,14 @@ document.querySelectorAll('[name=provider]').forEach(el => el.onchange = () => {
 $('key-form').onsubmit = event => {
   event.preventDefault(); if (!auth.currentUser) return openAuth('orders');
   if (!auth.currentUser.emailVerified) { notice('Verify your email in My account first.', true); return view('orders', true); }
-  if (working || !platform || !currentPrices()?.enabled) return;
+  const selectedPlatform=platform, prices=currentPrices(), provider=selectedProvider();
+  if (working || !selectedPlatform || !prices?.enabled || !prices.providers.includes(provider)) return;
   const win = checkoutWindow();
   work($('buy-keys'), async () => { try {
-    const selectedPlatform=platform,prices=currentPrices();
-    const provider = selectedProvider(), quantity = Number($('quantity').value);
+    const quantity = Number($('quantity').value);
     const signature = `${auth.currentUser.uid}:${selectedPlatform}:${provider}:${quantity}:${prices[provider]}`;
     if (keyCheckoutRequest?.signature !== signature) keyCheckoutRequest = { signature, id: crypto.randomUUID() };
-    const result = await keyApi(selectedPlatform,'keys.checkout', { provider, quantity, requestId: keyCheckoutRequest.id, expectedAmount: prices[provider] * quantity, expectedCurrency:['paystack','flutterwave'].includes(provider)?'NGN':'GBP', acceptTerms: $('key-consent').checked });
+    const result = await keyApi(selectedPlatform,'keys.checkout', { provider, quantity, requestId: keyCheckoutRequest.id, expectedAmount: prices[provider] * quantity, expectedCurrency:checkoutCurrency(provider), acceptTerms: $('key-consent').checked });
     keyCheckoutRequest.orderId = result.orderId;
     launchCheckout(result, win);
   } catch (error) { win?.close(); throw error; }
