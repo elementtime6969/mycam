@@ -5,6 +5,21 @@ import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWith
 
 const IOS_ENDPOINT = 'https://europe-west2-wallpaper-5b02e.cloudfunctions.net/mycamIosWebStoreV1';
 const ENDPOINT = 'https://europe-west2-wallpaper-5b02e.cloudfunctions.net/myCamWebStore';
+const BITCOIN_ENDPOINT = 'https://europe-west2-wallpaper-5b02e.cloudfunctions.net/myCamDirectBitcoin';
+const BITCOIN_PROVIDER = 'btcpay';
+const mainnetAddress = /^(?:bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{25,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/;
+const bitcoinStatusNames = {
+  creating: 'Preparing invoice', awaiting_payment: 'Awaiting payment', underpaid: 'Partial payment',
+  confirming: 'Confirming payment', review: 'Needs review', issued: 'Keys ready', expired: 'Expired',
+};
+function satoshis(value) {
+  if (typeof value !== 'string' || !/^\d{1,16}$/.test(value)) return null;
+  const amount = BigInt(value);
+  return amount <= 2100000000000000n ? amount : null;
+}
+function bitcoinAmount(sats) {
+  return `${sats / 100000000n}.${String(sats % 100000000n).padStart(8, '0')}`;
+}
 async function startStore() {
 const response = await fetch(`${ENDPOINT}?config=web`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
 if (!response.ok) throw new Error('Store connection unavailable');
@@ -21,6 +36,8 @@ let iosCatalog, iosAccount, platform = null;
 let catalog, account, project, keyCursor, chatCursor, authMode = 'signin', pendingView = 'wallet', working = false, loading = false;
 let projectRequestId, messageRequestId, accountEpoch = 0;
 let keyCheckoutRequest;
+let bitcoinConfig, activeBitcoinOrderId, bitcoinOrdersVersion = 0;
+const bitcoinOrders = new Map();
 const statusNames = { waiting: 'Awaiting payment', creating: 'Preparing checkout', create_failed: 'Checkout needs review',
   partially_paid: 'Partial payment', confirmed: 'Confirming payment', confirming: 'Confirming payment', sending: 'Processing payment',
   finished: 'Paid', refunded: 'Refunded', expired: 'Expired', failed: 'Failed', unused: 'Ready to activate',
@@ -61,7 +78,7 @@ async function work(button, action) {
   finally { working = false;$('key-platforms').disabled=false;$('key-methods').disabled=false;$('key-consent').disabled=false; if (button) { button.disabled = wasDisabled; button.removeAttribute('aria-busy'); } quote(); }
 }
 const platformName = value => value === 'ios' ? 'iPhone / iPad' : 'Android';
-const providerName = value => ({paypal:'PayPal',paystack:'Paystack',flutterwave:'Flutterwave',nowpayments:'crypto'}[value] || value);
+const providerName = value => ({paypal:'PayPal',paystack:'Paystack',flutterwave:'Flutterwave',nowpayments:'crypto',btcpay:'Bitcoin direct'}[value] || value);
 const checkoutProviders = new Set(['nowpayments', 'paystack']);
 const checkoutCurrency = provider => provider === 'paystack' ? 'NGN' : 'GBP';
 function keyApi(value,action,data={}) {
@@ -72,11 +89,18 @@ function selectedProvider() { return document.querySelector('[name=provider]:che
 function currentPrices() {
   if(platform === 'ios') return iosCatalog ? {...iosCatalog.prices,enabled:iosCatalog.enabled,maxQuantity:1,
     providers:(iosCatalog.providers || []).filter(provider => checkoutProviders.has(provider))} : null;
-  return platform === 'android' && catalog ? {...catalog.keys,providers:[...checkoutProviders]} : null;
+  if (platform !== 'android' || !catalog?.keys) return null;
+  const prices = {...catalog.keys,providers:[...checkoutProviders]};
+  if (prices.enabled && bitcoinConfig?.available) {
+    prices[BITCOIN_PROVIDER] = bitcoinConfig.unitPriceGbp;
+    prices.providers.push(BITCOIN_PROVIDER);
+  }
+  return prices;
 }
 function quote() {
   const prices = currentPrices();
   show('paystack-option',Boolean(prices?.providers.includes('paystack')));
+  show('bitcoin-option',Boolean(prices?.providers.includes(BITCOIN_PROVIDER)));
   show('ios-quantity-note',platform === 'ios');
   $('quantity').max = prices?.maxQuantity || 50;$('quantity').disabled = working || platform === 'ios';
   if(platform === 'ios') $('quantity').value = '1';
@@ -94,6 +118,7 @@ function quote() {
   $('platform-consent').textContent = platform ? `I am buying an ${platformName(platform)} key for ${platformName(platform)} only.` : 'I have selected the correct phone platform.';
   show('crypto-note',Boolean(platform)&&provider === 'nowpayments');
   show('paystack-note',prices?.providers.includes(provider) && provider === 'paystack');
+  show('bitcoin-note',prices?.providers.includes(provider) && provider === BITCOIN_PROVIDER);
   const enabled=Boolean(prices?.enabled && prices.providers.includes(provider));
   $('buy-keys').disabled = working || !enabled;
   $('buy-keys').textContent = !platform?'Choose Android or iPhone':enabled?`Buy ${platformName(platform)} ${quantity === 1 ? 'key' : 'keys'} with ${providerName(provider)}`:'Key sales currently unavailable';
@@ -111,6 +136,19 @@ async function loadCatalog() {
   if(ios.status==='fulfilled' && ios.value.platform==='ios') iosCatalog=ios.value;
   quote();
   if(android.status==='rejected' || ios.status==='rejected') notice('Some platform prices could not load. Refresh prices before buying.',true);
+}
+async function loadBitcoinConfig() {
+  try {
+    const response = await fetch(`${BITCOIN_ENDPOINT}?config=web`, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    if (!response.ok) throw new Error('Bitcoin checkout is unavailable.');
+    const config = await response.json();
+    if (typeof config.available !== 'boolean') throw new Error('Invalid Bitcoin checkout configuration.');
+    bitcoinConfig = { available: config.available && Number.isSafeInteger(config.unitPriceGbp) && config.unitPriceGbp > 0, unitPriceGbp: config.unitPriceGbp };
+  } catch {
+    bitcoinConfig = null;
+  }
+  quote();
+  if (bitcoinConfig) void loadBitcoinOrders();
 }
 function safeCheckout(url) {
   try {
@@ -148,6 +186,104 @@ function renderKeys(keys, append = false) {
     $('wallet-list').append(row);
   });
 }
+function bitcoinOrder(value, prior = {}) {
+  const order = {...prior, ...value};
+  if (typeof order.orderId !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(order.orderId) ||
+      !Object.hasOwn(bitcoinStatusNames, order.status) || !Number.isSafeInteger(order.quantity) ||
+      order.quantity < 1 || !Number.isSafeInteger(order.priceAmount) || order.priceAmount < 1) {
+    throw new Error('Could not read the Bitcoin invoice. Check Orders before retrying.');
+  }
+  return {...order, provider: BITCOIN_PROVIDER, platform: 'android', priceCurrency: 'GBP', paymentStatus: order.status};
+}
+function renderAccountOrders() {
+  const android = new Map((account?.orders || []).map(order => [order.orderId, {...order, platform: 'android'}]));
+  for (const order of bitcoinOrders.values()) android.set(order.orderId, order);
+  renderOrders([...android.values(), ...(iosAccount?.orders || [])].sort((a,b) => b.createdAtMillis-a.createdAtMillis));
+}
+function renderBitcoinInvoice() {
+  const invoice = bitcoinOrders.get(activeBitcoinOrderId);
+  show('bitcoin-invoice', Boolean(invoice));
+  if (!invoice) {
+    for (const id of ['bitcoin-status', 'bitcoin-help', 'bitcoin-address', 'bitcoin-amount', 'bitcoin-expiry']) $(id).textContent = '';
+    $('bitcoin-wallet-link').removeAttribute('href');
+    $('bitcoin-copy-address').onclick = $('bitcoin-copy-amount').onclick = null;
+    show('bitcoin-payment', false);
+    return;
+  }
+  const amount = satoshis(invoice.amountSats);
+  const received = satoshis(invoice.receivedSats);
+  const remaining = amount !== null && received !== null ? amount - received : null;
+  const hasPayableStatus = ['awaiting_payment', 'underpaid'].includes(invoice.status);
+  const onTime = Number.isSafeInteger(invoice.expiresAtMs) && invoice.expiresAtMs > Date.now();
+  const canPay = hasPayableStatus && onTime && remaining !== null && remaining > 0n && typeof invoice.address === 'string' && mainnetAddress.test(invoice.address);
+  const expired = hasPayableStatus && !onTime;
+  const paymentHelp = {
+    creating: 'Your Bitcoin invoice is being prepared. Check payment to refresh.',
+    awaiting_payment: 'Use the Bitcoin network and pay the network fee separately. Your keys appear after two confirmations.',
+    underpaid: 'Bitcoin received so far: ' + (received !== null ? bitcoinAmount(received) + ' BTC. Send only the remaining amount before the deadline.' : 'check payment for the remaining amount.'),
+    confirming: 'Payment received. Your Android keys will appear in My keys after two confirmations.',
+    review: 'This payment needs review. Email willizbruce@outlook.com with the order reference before sending more Bitcoin.',
+    issued: 'Your Android keys are ready in My keys.',
+    expired: 'This payment window has closed. If you sent Bitcoin, check payment or contact support with the order reference.',
+  };
+  $('bitcoin-status').textContent = expired ? 'Payment window closed' : bitcoinStatusNames[invoice.status];
+  $('bitcoin-help').textContent = expired ? paymentHelp.expired : paymentHelp[invoice.status];
+  show('bitcoin-payment', canPay);
+  show('bitcoin-refresh', invoice.status !== 'issued');
+  show('bitcoin-show-keys', invoice.status === 'issued');
+  const address = canPay ? invoice.address : '';
+  const amountText = canPay ? bitcoinAmount(remaining) : '';
+  $('bitcoin-address').textContent = address;
+  $('bitcoin-amount').textContent = canPay ? `${amountText} BTC` : '';
+  $('bitcoin-expiry').textContent = canPay ? `Send by ${date(invoice.expiresAtMs)}.` : '';
+  $('bitcoin-wallet-link').removeAttribute('href');
+  $('bitcoin-wallet-link').onclick = null;
+  $('bitcoin-copy-address').onclick = $('bitcoin-copy-amount').onclick = null;
+  if (canPay) {
+    const paymentStillOpen = () => {
+      if (Date.now() < invoice.expiresAtMs) return true;
+      renderBitcoinInvoice();
+      return false;
+    };
+    $('bitcoin-wallet-link').href = `bitcoin:${address}?amount=${amountText}`;
+    $('bitcoin-wallet-link').onclick = event => { if (!paymentStillOpen()) event.preventDefault(); };
+    $('bitcoin-copy-address').onclick = () => { if (paymentStillOpen()) void copyBitcoinDetail(address, 'Address'); };
+    $('bitcoin-copy-amount').onclick = () => { if (paymentStillOpen()) void copyBitcoinDetail(amountText, 'Amount'); };
+  }
+}
+async function copyBitcoinDetail(value, label) {
+  try { await navigator.clipboard.writeText(value); notice(`${label} copied.`); }
+  catch { notice(`Select the ${label.toLowerCase()} to copy it.`); }
+}
+function rememberBitcoinInvoice(value, prior = {}) {
+  const order = bitcoinOrder(value, bitcoinOrders.get(value.orderId) || prior);
+  bitcoinOrders.set(order.orderId, order);
+  bitcoinOrdersVersion++;
+  if (keyCheckoutRequest?.orderId === order.orderId && ['issued', 'expired', 'review'].includes(order.status)) keyCheckoutRequest = null;
+  renderAccountOrders();
+  renderBitcoinInvoice();
+  return order;
+}
+async function loadBitcoinOrders() {
+  if (!bitcoinConfig || !auth.currentUser?.emailVerified) return;
+  const epoch = accountEpoch, version = bitcoinOrdersVersion;
+  try {
+    const result = await api('list', {}, BITCOIN_ENDPOINT);
+    if (epoch !== accountEpoch || version !== bitcoinOrdersVersion || !Array.isArray(result.orders)) return;
+    for (const order of result.orders.map(value => bitcoinOrder(value))) bitcoinOrders.set(order.orderId, order);
+    bitcoinOrdersVersion++;
+    renderAccountOrders();
+    renderBitcoinInvoice();
+  } catch { /* Bitcoin orders are fetched independently of existing payments. */ }
+}
+async function refreshBitcoinInvoice() {
+  if (!activeBitcoinOrderId) return;
+  const orderId = activeBitcoinOrderId;
+  const previous = bitcoinOrders.get(orderId);
+  const result = await api('status', { orderId }, BITCOIN_ENDPOINT);
+  const order = rememberBitcoinInvoice(result, previous);
+  if (order.status === 'issued' && previous?.status !== 'issued') await loadAccount();
+}
 function renderOrders(orders) {
   $('order-list').replaceChildren();
   if (!orders.length) $('order-list').append(node('p', 'No orders yet.', 'empty-state'));
@@ -157,8 +293,19 @@ function renderOrders(orders) {
     const currency = order.priceCurrency?.toUpperCase() || (order.provider === 'flutterwave' ? 'NGN' : checkoutCurrency(order.provider));
     info.append(node('strong', `${platformName(order.platform)} · ${order.quantity} key${order.quantity === 1 ? '' : 's'} / ${money(order.priceAmount, currency)}`),
       node('p', `${providerName(order.provider)} · ${date(order.createdAtMillis)}`), node('p', order.orderId));
-    actions.append(node('span', statusNames[order.paymentStatus] || order.paymentStatus, 'status-badge'));
-    if (!['finished', 'refunded', 'expired', 'failed'].includes(order.paymentStatus)) {
+    const statusLabel = order.provider === BITCOIN_PROVIDER ? bitcoinStatusNames[order.paymentStatus] : statusNames[order.paymentStatus];
+    actions.append(node('span', statusLabel || order.paymentStatus, 'status-badge'));
+    if (order.provider === BITCOIN_PROVIDER) {
+      const open = node('button', 'Open Bitcoin invoice', 'button small outline'); open.type = 'button';
+      open.onclick = () => work(open, async () => {
+        const result = await api('status', { orderId: order.orderId }, BITCOIN_ENDPOINT);
+        activeBitcoinOrderId = order.orderId;
+        rememberBitcoinInvoice(result, order);
+        $('bitcoin-invoice-title').focus();
+        if (result.status === 'issued') await loadAccount();
+      });
+      actions.append(open);
+    } else if (!['finished', 'refunded', 'expired', 'failed'].includes(order.paymentStatus)) {
       if (checkoutProviders.has(order.provider) && safeCheckout(order.invoiceUrl)) { const link = node('a', 'Continue payment', 'plain-link'); link.href = order.invoiceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; actions.append(link); }
       const check = node('button', 'Check payment', 'button small outline'); check.type = 'button';
       check.onclick = () => work(check, async () => { const result = await keyApi(order.platform,'keys.check', { orderId: order.orderId }); await loadAccount();
@@ -209,6 +356,7 @@ async function loadThread(older = false) {
 async function loadAccount() {
   if (!auth.currentUser || loading) return;
   loading = true; const epoch = accountEpoch;
+  void loadBitcoinOrders();
   try {
     const [android,ios]=await Promise.allSettled([api('account'),keyApi('ios','account')]);
     if(epoch !== accountEpoch) return;
@@ -216,7 +364,7 @@ async function loadAccount() {
     if(ios.status==='fulfilled') iosAccount=ios.value;
     keyCursor=account?.nextCursor;
     renderKeys([...(account?.keys||[]).map(key=>({...key,platform:'android'})),...(iosAccount?.keys||[])]);
-    renderOrders([...(account?.orders||[]).map(order=>({...order,platform:'android'})),...(iosAccount?.orders||[])].sort((a,b)=>b.createdAtMillis-a.createdAtMillis));
+    renderAccountOrders();
     if(android.status==='fulfilled') renderProject(account.project);
     show('more-keys',Boolean(keyCursor));show('verification',!auth.currentUser?.emailVerified);
     $('account-email').textContent=auth.currentUser?.email||'';$('gold-email').textContent=`Contact email: ${auth.currentUser?.email||''}`;
@@ -262,7 +410,13 @@ $('send-verification').onclick = () => work($('send-verification'), async () => 
 $('check-verification').onclick = () => work($('check-verification'), async () => { await reload(auth.currentUser); await auth.currentUser.getIdToken(true); await loadAccount(); notice(auth.currentUser.emailVerified ? 'Email verified.' : 'Your email is not verified yet.'); });
 $('logout').onclick = () => work($('logout'), () => signOut(auth));
 $('refresh-account').onclick = () => work($('refresh-account'), loadAccount);
-$('reload-prices').onclick = () => work($('reload-prices'), loadCatalog);
+$('reload-prices').onclick = () => work($('reload-prices'), async () => {
+  void loadBitcoinConfig();
+  await loadCatalog();
+});
+$('bitcoin-close').onclick = () => { activeBitcoinOrderId = null; renderBitcoinInvoice(); };
+$('bitcoin-refresh').onclick = () => work($('bitcoin-refresh'), refreshBitcoinInvoice);
+$('bitcoin-show-keys').onclick = () => work($('bitcoin-show-keys'), async () => { view('wallet', true); await loadAccount(); });
 document.querySelectorAll('[name=platform]').forEach(el => el.onchange = () => {if(!working) selectPlatform(el.value);});
 document.querySelectorAll('[name=provider]').forEach(el => el.onchange = () => {$('key-consent').checked=false;quote();}); $('quantity').oninput = quote;
 $('key-form').onsubmit = event => {
@@ -270,12 +424,23 @@ $('key-form').onsubmit = event => {
   if (!auth.currentUser.emailVerified) { notice('Verify your email in My account first.', true); return view('orders', true); }
   const selectedPlatform=platform, prices=currentPrices(), provider=selectedProvider();
   if (working || !selectedPlatform || !prices?.enabled || !prices.providers.includes(provider)) return;
-  const win = checkoutWindow();
+  const win = provider === BITCOIN_PROVIDER ? null : checkoutWindow();
   work($('buy-keys'), async () => { try {
     const quantity = Number($('quantity').value);
     const signature = `${auth.currentUser.uid}:${selectedPlatform}:${provider}:${quantity}:${prices[provider]}`;
     if (keyCheckoutRequest?.signature !== signature) keyCheckoutRequest = { signature, id: crypto.randomUUID() };
-    const result = await keyApi(selectedPlatform,'keys.checkout', { provider, quantity, requestId: keyCheckoutRequest.id, expectedAmount: prices[provider] * quantity, expectedCurrency:checkoutCurrency(provider), acceptTerms: $('key-consent').checked });
+    const checkoutData = { quantity, requestId: keyCheckoutRequest.id, expectedAmount: prices[provider] * quantity, expectedCurrency:checkoutCurrency(provider), acceptTerms: $('key-consent').checked };
+    if (provider === BITCOIN_PROVIDER) {
+      const result = await api('checkout', checkoutData, BITCOIN_ENDPOINT);
+      const order = bitcoinOrder(result, {quantity, priceAmount: checkoutData.expectedAmount, createdAtMillis: Date.now()});
+      keyCheckoutRequest.orderId = order.orderId;
+      activeBitcoinOrderId = order.orderId;
+      rememberBitcoinInvoice(order);
+      view('orders', true);
+      $('bitcoin-invoice-title').focus({preventScroll:true});
+      return;
+    }
+    const result = await keyApi(selectedPlatform,'keys.checkout', { provider, ...checkoutData });
     keyCheckoutRequest.orderId = result.orderId;
     launchCheckout(result, win);
   } catch (error) { win?.close(); throw error; }
@@ -303,6 +468,7 @@ $('more-keys').onclick = () => work($('more-keys'), async () => { const epoch = 
   if (epoch !== accountEpoch) return; renderKeys(next.keys || [], true); keyCursor = next.nextCursor; show('more-keys', Boolean(keyCursor)); });
 onAuthStateChanged(auth, user => {
   accountEpoch++; account = null; iosAccount = null; keyCheckoutRequest = null; project = null; keyCursor = null; chatCursor = null; projectRequestId = null; messageRequestId = null;
+  activeBitcoinOrderId = null; bitcoinOrders.clear(); bitcoinOrdersVersion++; renderBitcoinInvoice();
   $('wallet-list').replaceChildren(); $('order-list').replaceChildren(); $('messages').replaceChildren(); $('brief').value = ''; $('message').value = ''; $('telegram').value = '';
   renderProject(null); $('gold-email').textContent = ''; $('gold-consent').checked = false;
   show('account-content', Boolean(user)); show('signed-out', !user); show('logout', Boolean(user)); show('refresh-account', Boolean(user)); show('verification', Boolean(user && !user.emailVerified));
@@ -314,13 +480,17 @@ let polling = false;
 setInterval(async () => {
   if (!auth.currentUser || document.hidden || working || polling) return;
   polling = true;
-  try { if (pendingView === 'project' && project) await loadThread(); } catch { /* Explicit refresh reports connection failures. */ }
+  try {
+    if (pendingView === 'project' && project) await loadThread();
+    if (pendingView === 'orders' && ['creating', 'awaiting_payment', 'underpaid', 'confirming'].includes(bitcoinOrders.get(activeBitcoinOrderId)?.status)) await refreshBitcoinInvoice();
+  } catch { /* Explicit refresh reports connection failures. */ }
   finally { polling = false; }
 }, 15000);
 window.addEventListener('focus', () => { if (auth.currentUser && !working) loadAccount().catch(error => notice(errorMessage(error), true)); });
 if (location.hash === '#gold') pendingView = 'project';
 if (location.hash === '#referrals' || new URL(location.href).searchParams.has('ref')) pendingView = 'referrals';
 selectPlatform(new URL(location.href).searchParams.get('platform'));
+void loadBitcoinConfig();
 loadCatalog().catch(error => { $('buy-keys').textContent = 'Prices unavailable'; notice(errorMessage(error), true); });
 icons();
 

@@ -5,8 +5,8 @@
   <title>MYCAM Store | Keys, Gold &amp; Referrals</title>
   <meta name="description" content="Choose Android or iPhone / iPad activation keys, manage your purchases, and discuss a separate custom app or website project with MYCAM Gold.">
   <meta name="theme-color" content="#101311"><link rel="icon" href="assets/mycam-logo.png">
-  <link rel="stylesheet" href="assets/site.css?v=20261010-store"><link rel="stylesheet" href="assets/store.css?v=20261020-platform-keys">
-  <script src="assets/lucide.min.js" defer></script><script type="module" src="assets/store.js?v=20261205-payment-options"></script>
+  <link rel="stylesheet" href="assets/site.css?v=20261010-store"><link rel="stylesheet" href="assets/store.css?v=20261205-bitcoin-checkout">
+  <script src="assets/lucide.min.js" defer></script><script type="module" src="assets/store.js?v=20261205-bitcoin-checkout"></script>
 </head>
 <body class="store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -35,12 +35,14 @@
           <fieldset class="payment-options" id="key-methods"><legend>2. Payment method</legend>
             <label><input type="radio" name="provider" value="nowpayments" checked> <span>Crypto <small>BTC + supported currencies</small></span></label>
             <label id="paystack-option" hidden><input type="radio" name="provider" value="paystack"> <span>Paystack <small>Nigerian &amp; international cards · NGN</small></span></label>
+            <label id="bitcoin-option" hidden><input type="radio" name="provider" value="btcpay" disabled> <span>Bitcoin direct <small>BTC on the Bitcoin network</small></span></label>
           </fieldset>
           <div class="purchase-total"><label for="quantity">Keys <input id="quantity" type="number" min="1" max="50" step="1" value="1" required></label><span>Total <strong id="key-total">&mdash;</strong></span></div>
           <label class="check-line"><input id="key-consent" type="checkbox" required><span><span id="platform-consent">I have selected the correct phone platform.</span> I accept the <a href="terms.html" target="_blank" rel="noopener">terms</a> and <a href="refunds.html" target="_blank" rel="noopener">refund policy</a>. This is a one-time key purchase, not a recurring subscription.</span></label>
           <button class="button mint wide" id="buy-keys" type="submit" disabled>Loading prices&hellip;</button>
           <p class="purchase-note" id="crypto-note">Send the full amount shown by NOWPayments. Exchange or network fees must not reduce the amount received. Partial payments do not issue keys.</p>
           <p class="purchase-note" id="paystack-note" hidden>Paystack checkout is in naira. For an international card, your bank handles currency conversion and may charge conversion fees.</p>
+          <p class="purchase-note" id="bitcoin-note" hidden>Checkout gives you an exact BTC amount and receiving address. Your Android keys appear in My keys after two Bitcoin confirmations.</p>
           <p class="purchase-note" id="ios-quantity-note" hidden>iPhone / iPad keys are sold one at a time. Each IOS key provides 30 days from first activation. Enter it in MYCAM on your iPhone or iPad.</p>
           <button class="plain-link" id="reload-prices" type="button">Refresh prices</button>
         </form>
@@ -71,7 +73,29 @@
       <div id="account-content" hidden>
         <nav class="account-tabs" aria-label="Account views"><button type="button" data-view="wallet" aria-pressed="true">My keys</button><button type="button" data-view="orders" aria-pressed="false">Orders</button><button type="button" data-view="referrals" aria-pressed="false">Refer &amp; Earn</button><button type="button" data-view="project" aria-pressed="false">Gold project</button></nav>
         <section id="view-wallet"><div id="wallet-list" class="wallet-list"></div><button class="plain-link" id="more-keys" type="button" hidden>Load more keys</button></section>
-        <section id="view-orders" hidden><div id="order-list" class="order-list"></div></section>
+        <section id="view-orders" hidden>
+          <article id="bitcoin-invoice" class="bitcoin-invoice" aria-labelledby="bitcoin-invoice-title" hidden>
+            <div class="bitcoin-invoice-heading">
+              <h3 id="bitcoin-invoice-title" tabindex="-1">Bitcoin checkout</h3>
+              <button class="button small outline" id="bitcoin-close" type="button">Hide invoice</button>
+            </div>
+            <p id="bitcoin-status" class="status-badge" role="status"></p>
+            <p id="bitcoin-help" class="bitcoin-help"></p>
+            <div id="bitcoin-payment" hidden>
+              <dl class="bitcoin-payment-fields">
+                <div><dt>Send exactly</dt><dd><code id="bitcoin-amount"></code><button class="plain-link" id="bitcoin-copy-amount" type="button">Copy amount</button></dd></div>
+                <div><dt>Bitcoin receiving address</dt><dd><code id="bitcoin-address"></code><button class="plain-link" id="bitcoin-copy-address" type="button">Copy address</button></dd></div>
+              </dl>
+              <p class="purchase-note" id="bitcoin-expiry"></p>
+              <a class="button mint" id="bitcoin-wallet-link">Open Bitcoin wallet</a>
+            </div>
+            <div class="bitcoin-invoice-actions">
+              <button class="button small outline" id="bitcoin-refresh" type="button">Check payment</button>
+              <button class="button small outline" id="bitcoin-show-keys" type="button" hidden>View My keys</button>
+            </div>
+          </article>
+          <div id="order-list" class="order-list"></div>
+        </section>
         <section id="view-referrals" hidden>
           <div class="referral-intro"><p class="eyebrow">REFER &amp; EARN</p><h3>Four payments. Your choice of reward.</h3>
             <p>Share your code for MYCAM subscriptions. Each qualifying successful payment adds 25%.
