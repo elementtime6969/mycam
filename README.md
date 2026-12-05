@@ -2,7 +2,7 @@
 
 Official downloads and support for MYCAM on Android, Windows PC Studio, Mac and supported jailbroken iPhones.
 
-**[Join the MYCAM Telegram community](https://t.me/+isz4hFM1tgY1NTZk)** for updates, setup help and community support.
+**[Get more information](mailto:willizbruce@outlook.com)** about MyCam, setup, or support.
 
 **[Buy MYCAM keys now](https://elementtime6969.github.io/mycam/store.html#keys)** · **[MYCAM Gold](https://elementtime6969.github.io/mycam/store.html#gold)** · **[My account](https://elementtime6969.github.io/mycam/store.html#account)**
 
