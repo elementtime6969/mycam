@@ -6,7 +6,7 @@ Official downloads and support for MYCAM on Android, Windows PC Studio, Mac and 
 
 **[Buy MYCAM keys now](https://elementtime6969.github.io/mycam/store.html#keys)** · **[MYCAM Gold](https://elementtime6969.github.io/mycam/store.html#gold)** · **[My account](https://elementtime6969.github.io/mycam/store.html#account)**
 
-Sign in to purchase activation keys with crypto or PayPal when available. Prices match the app; each key provides one calendar month from activation. Verified purchases are saved in your account.
+Sign in to purchase activation keys with crypto or Paystack where available. Prices match the app. Android keys provide one calendar month from activation, and iPhone / iPad keys provide 30 days. Verified purchases are saved in your account.
 
 **MYCAM Gold is a separate custom app or website development service, from start to finish within an agreed scope. The £3,000 one-time project fee is not the price of a MYCAM activation key or subscription.** Submit your email, Telegram username and project brief, then chat with the admin. Payment is through NOWPayments only and stays locked until the project scope is approved. Requests may be declined; Gold is not unlimited development.
 

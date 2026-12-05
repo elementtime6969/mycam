@@ -62,7 +62,7 @@ async function work(button, action) {
 }
 const platformName = value => value === 'ios' ? 'iPhone / iPad' : 'Android';
 const providerName = value => ({paypal:'PayPal',paystack:'Paystack',flutterwave:'Flutterwave',nowpayments:'crypto'}[value] || value);
-const checkoutProviders = new Set(['nowpayments', 'paypal', 'paystack']);
+const checkoutProviders = new Set(['nowpayments', 'paystack']);
 const checkoutCurrency = provider => provider === 'paystack' ? 'NGN' : 'GBP';
 function keyApi(value,action,data={}) {
   return value === 'ios' ? api({'keys.checkout':'checkout','keys.check':'check',account:'account'}[action] || action,{...data,platform:'ios'},IOS_ENDPOINT)
@@ -72,7 +72,7 @@ function selectedProvider() { return document.querySelector('[name=provider]:che
 function currentPrices() {
   if(platform === 'ios') return iosCatalog ? {...iosCatalog.prices,enabled:iosCatalog.enabled,maxQuantity:1,
     providers:(iosCatalog.providers || []).filter(provider => checkoutProviders.has(provider))} : null;
-  return platform === 'android' && catalog ? {...catalog.keys,providers:['nowpayments','paystack',...(catalog.keys.paypalAvailable?['paypal']:[])]} : null;
+  return platform === 'android' && catalog ? {...catalog.keys,providers:[...checkoutProviders]} : null;
 }
 function quote() {
   const prices = currentPrices();
@@ -92,7 +92,6 @@ function quote() {
   $('key-duration').textContent = platform === 'ios' ? '30 days per iPhone / iPad key, starting at first activation.' : platform === 'android' ? 'One calendar month per Android key, starting at first activation.' : 'Choose your phone to see the right key and access period.';
   $('platform-summary').textContent = platform ? `You are buying an ${platformName(platform)} key. It only activates MYCAM for ${platform === 'ios' ? 'iOS / iPadOS' : 'Android'}.` : 'Android and iPhone keys are separate. Choose your phone before buying.';
   $('platform-consent').textContent = platform ? `I am buying an ${platformName(platform)} key for ${platformName(platform)} only.` : 'I have selected the correct phone platform.';
-  $('paypal-note').textContent = prices?.providers.includes('paypal')?'Card or PayPal account':'Currently unavailable';
   show('crypto-note',Boolean(platform)&&provider === 'nowpayments');
   show('paystack-note',prices?.providers.includes(provider) && provider === 'paystack');
   const enabled=Boolean(prices?.enabled && prices.providers.includes(provider));
@@ -117,13 +116,7 @@ function safeCheckout(url) {
   try {
     const u = new URL(url);
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
-    if (u.origin === 'https://mycamwebstore-uc63yuw73a-nw.a.run.app' && u.pathname === '/checkout' && !u.search) {
-      const params = new URLSearchParams(u.hash.slice(1));
-      return [...params].length === 3 && params.getAll('kind').length === 1 && params.get('kind') === 'keys' &&
-        params.getAll('order').length === 1 && /^mycam_[a-f0-9]{32}$/.test(params.get('order') || '') &&
-        params.getAll('token').length === 1 && /^[a-f0-9]{64}$/.test(params.get('token') || '');
-    }
-    return u.hostname === 'nowpayments.io' && /^\/payment\/?$/.test(u.pathname) || u.hostname === 'www.paypal.com' && /^\/checkoutnow\/?$/.test(u.pathname) ||
+    return u.hostname === 'nowpayments.io' && /^\/payment\/?$/.test(u.pathname) ||
       u.hostname === 'checkout.paystack.com' && !u.search && !u.hash && /^\/[A-Za-z0-9_-]{3,200}$/.test(u.pathname);
   } catch { return false; }
 }
