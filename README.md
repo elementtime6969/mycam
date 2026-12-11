@@ -17,9 +17,9 @@ By downloading or using MYCAM, you agree to the [MYCAM Terms of Use](TERMS.md).
 **Mac public preview:** [Download MYCAM Mac 0.4.0](https://github.com/elementtime6969/mycam/releases/download/mac-v0.4.0/MYCAM-Mac-0.4.0-universal.dmg) · [Mac setup](https://elementtime6969.github.io/mycam/mac-setup.html). About 28.5 MB. Uses **iOS activation keys**. Neural Photo is not included.
 
 
-[Download MYCAM v2.29.89](https://github.com/elementtime6969/mycam/releases/download/v2.29.89/Mycam-v2.29.89.apk)
+[Download MYCAM v2.29.90](https://github.com/elementtime6969/mycam/releases/download/v2.29.90/Mycam-v2.29.90.apk)
 
-Fixes an issue in Nightfall and Reality that required users to reboot their phones before the engines worked normally again.
+Fixed a clone engine bug. Added a new theme, device information, and a free engine that requires no payment.
 
 [3D model download ZIP](https://wallpaper-5b02e.web.app/mycam/live3d/neural-v1.zip) (482 MB). In MyCam, open **Live 3D Studio → MyCam Photo → Import model pack** and select the downloaded ZIP.
 
@@ -114,11 +114,11 @@ MYCAM can hook the target app camera during a live call or camera session and sw
 | --- | --- |
 | App | MYCAM |
 | Package | `com.destiny.mycam` |
-| Version | `2.29.89` |
-| Version code | `154` |
-| APK file | `Mycam-v2.29.89.apk` release asset |
-| APK size | `456,065,872` bytes |
-| Published | `2026-12-09` |
+| Version | `2.29.90` |
+| Version code | `155` |
+| APK file | `Mycam-v2.29.90.apk` release asset |
+| APK size | `458,790,797` bytes |
+| Published | `2026-12-11` |
 
 ## Requirements
 
