@@ -17,7 +17,7 @@ By downloading or using MYCAM, you agree to the [MYCAM Terms of Use](TERMS.md).
 **Mac public preview:** [Download MYCAM Mac 0.4.0](https://github.com/elementtime6969/mycam/releases/download/mac-v0.4.0/MYCAM-Mac-0.4.0-universal.dmg) · [Mac setup](https://elementtime6969.github.io/mycam/mac-setup.html). About 28.5 MB. Uses **iOS activation keys**. Neural Photo is not included.
 
 
-[Download MYCAM v2.29.90](https://github.com/elementtime6969/mycam/releases/download/v2.29.90/Mycam-v2.29.90.apk)
+[Download MYCAM v2.29.91](https://github.com/elementtime6969/mycam/releases/download/v2.29.91/Mycam-v2.29.91.apk)
 
 Fixed a clone engine bug. Added a new theme, device information, and a free engine that requires no payment.
 
@@ -114,10 +114,10 @@ MYCAM can hook the target app camera during a live call or camera session and sw
 | --- | --- |
 | App | MYCAM |
 | Package | `com.destiny.mycam` |
-| Version | `2.29.90` |
-| Version code | `155` |
-| APK file | `Mycam-v2.29.90.apk` release asset |
-| APK size | `458,790,797` bytes |
+| Version | `2.29.91` |
+| Version code | `156` |
+| APK file | `Mycam-v2.29.91.apk` release asset |
+| APK size | `458,807,181` bytes |
 | Published | `2026-12-11` |
 
 ## Requirements
