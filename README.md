@@ -29,16 +29,18 @@ Non-root engine users must also install the third-party helper that powers the n
 
 ## Windows PC Studio
 
-**[Download MYCAM PC Studio v1.0.10 for Windows](https://github.com/elementtime6969/mycam/releases/download/pc-v1.0.10-r2/MYCAM-PC-Setup-1.0.10-x64-r2.exe)**
+**[Download MYCAM PC Studio v1.0.10 for Windows · Setup R3](https://github.com/elementtime6969/mycam/releases/download/pc-v1.0.10-r3/MYCAM-PC-Setup-1.0.10-x64-r3.exe)**
 
-Run this single setup `.exe`. After you accept the terms, it automatically downloads and SHA-256-verifies the remaining components, installs the camera interfaces and creates Start menu and desktop shortcuts. Do not download or unpack the component ZIP files yourself.
+Run the 87 MB installer. A new installation downloads about 8.9 GB more. Setup verifies each package, installs the cameras and creates shortcuts. You can **Pause** or choose **Save & close**, then reopen the same R3 installer on this PC to resume.
+
+If PC Studio reports a missing file such as `torch_cuda.dll`, close Studio and run Setup R3 in the existing installation folder. Choose **Repair** to download only the packages needed to restore missing or damaged files.
 
 - Windows 11 x64, including Home and Pro. Administrator access and internet are required. Allow 25 GB free during installation. If Setup rejects the Windows version, check **System type** and **OS build** in **Settings → System → About**. Setup requires build 22000 or later and an x64-compatible PC. If both match, open setup from File Explorer with Windows compatibility mode off.
 - MyCam Photo prepares images locally and plays the animation on the GPU. The separate Neural photo option requires supported NVIDIA CUDA hardware.
 - Activate with a valid MYCAM key or purchase access inside the app. Feature and voice-account limits still apply.
 - This release is not Authenticode publisher-signed; Windows may show an unknown-publisher warning. Verify the official release and checksums before installing.
 
-[Windows tutorial](https://youtu.be/7yKQAaP4SZ0?si=lLMXI89LKjY_VblE) · [Windows release and SHA-256 checksums](https://github.com/elementtime6969/mycam/releases/tag/pc-v1.0.10-r2)
+[Windows tutorial](https://youtu.be/7yKQAaP4SZ0?si=lLMXI89LKjY_VblE) · [Windows release and SHA-256 checksums](https://github.com/elementtime6969/mycam/releases/tag/pc-v1.0.10-r3)
 
 Version **1.0.10** adds Live RTMP from OBS, HyperCard with remote controls, and Motion Sync with depth controls. Live RTMP includes FFmpeg under LGPL 3.0 or later. [Download the FFmpeg source](https://github.com/elementtime6969/mycam/releases/download/pc-v1.0.10/MYCAM-PC-1.0.10-FFmpeg-source.zip). The Windows remote includes Free resize and Media in 3D. In VMOS Cloud, select the plain **Camera** entry with a 9:16 MYCAM canvas for portrait output. Imported images still fill the canvas by default. PC Studio offers 1080p and 4K virtual-camera output, a custom virtual-camera name, and an in-app Decart guide. Decart requires feature access and credits. MyCam Photo still offers 49 prepared head views. Neural photo supports compatible NVIDIA CUDA hardware, including RTX 50-series GPUs. Close MYCAM, run the new setup over your existing installation, and reopen it. On Windows 11 N editions, including Pro N, install the [Media Feature Pack](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-for-windows-n) if missing, then restart.
 
