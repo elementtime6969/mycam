@@ -1,12 +1,12 @@
 {
   "app": "MYCAM",
   "packageName": "com.destiny.mycam",
-  "versionName": "2.29.91",
-  "versionCode": 156,
-  "apkFile": "Mycam-v2.29.91.apk",
-  "downloadUrl": "https://github.com/elementtime6969/mycam/releases/download/v2.29.91/Mycam-v2.29.91.apk",
-  "sizeBytes": 458807181,
-  "publishedAt": "2026-12-11",
+  "versionName": "2.29.96",
+  "versionCode": 161,
+  "apkFile": "Mycam-v2.29.96.apk",
+  "downloadUrl": "https://github.com/elementtime6969/mycam/releases/download/v2.29.96/Mycam-v2.29.96.apk",
+  "sizeBytes": 471392254,
+  "publishedAt": "2026-12-22",
   "distribution": "Direct APK download",
   "toolsDownloadUrl": "https://github.com/elementtime6969/mycam/releases/download/v2.25.7/tools.rar",
   "companionApps": [
