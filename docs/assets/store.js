@@ -1,4 +1,5 @@
 import { mountReferrals } from './referrals.js';
+import { platform, platformName, hasConfirmedPlatform, clearPlatform, confirmOrderPlatform } from './key-platform.js?v=1';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.7.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut, reload } from 'https://www.gstatic.com/firebasejs/11.7.0/firebase-auth.js';
@@ -32,7 +33,7 @@ const show = (id, visible) => { $(id).hidden = !visible; };
 const money = (value, currency = 'GBP') => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(value);
 const date = value => value ? new Date(value).toLocaleString() : '';
 const icons = () => window.lucide?.createIcons();
-let iosCatalog, iosAccount, platform = null;
+let iosCatalog, iosAccount;
 let catalog, account, project, keyCursor, chatCursor, authMode = 'signin', pendingView = 'wallet', working = false, loading = false;
 let projectRequestId, messageRequestId, accountEpoch = 0;
 let keyCheckoutRequest;
@@ -75,9 +76,8 @@ async function work(button, action) {
   working = true;$('key-platforms').disabled=true;$('key-methods').disabled=true;$('key-consent').disabled=true; const wasDisabled = button?.disabled;
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
   try { await action(); } catch (error) { notice(errorMessage(error), true); }
-  finally { working = false;$('key-platforms').disabled=false;$('key-methods').disabled=false;$('key-consent').disabled=false; if (button) { button.disabled = wasDisabled; button.removeAttribute('aria-busy'); } quote(); }
+  finally { working = false;$('key-platforms').disabled=false; if (button) { button.disabled = wasDisabled; button.removeAttribute('aria-busy'); } quote(); }
 }
-const platformName = value => value === 'ios' ? 'iPhone / iPad' : 'Android';
 const providerName = value => ({paypal:'PayPal',paystack:'Paystack',flutterwave:'Flutterwave',nowpayments:'crypto',btcpay:'Bitcoin direct'}[value] || value);
 const checkoutProviders = new Set(['nowpayments', 'paystack']);
 const checkoutCurrency = provider => provider === 'paystack' ? 'NGN' : 'GBP';
@@ -99,10 +99,12 @@ function currentPrices() {
 }
 function quote() {
   const prices = currentPrices();
+  const locked = working || !platform || !prices?.enabled;
+  $('key-methods').disabled = $('key-consent').disabled = locked;
   show('paystack-option',Boolean(prices?.providers.includes('paystack')));
   show('bitcoin-option',Boolean(prices?.providers.includes(BITCOIN_PROVIDER)));
   show('ios-quantity-note',platform === 'ios');
-  $('quantity').max = prices?.maxQuantity || 50;$('quantity').disabled = working || platform === 'ios';
+  $('quantity').max = prices?.maxQuantity || 50;$('quantity').disabled = locked || platform === 'ios';
   if(platform === 'ios') $('quantity').value = '1';
   document.querySelectorAll('[name=provider]').forEach(input => { input.disabled = !prices?.providers.includes(input.value); });
   if(prices && !prices.providers.includes(selectedProvider())) {
@@ -113,21 +115,14 @@ function quote() {
   $('key-currency').textContent = `${currency} / ${platform ? platformName(platform)+' key' : 'key'}`;
   $('key-price').textContent = Number.isFinite(unit)?money(unit,currency):'—';
   $('key-total').textContent = Number.isFinite(unit)?money(unit*(Number.isInteger(quantity)&&quantity>=1?quantity:1),currency):'—';
-  $('key-duration').textContent = platform === 'ios' ? '30 days per iPhone / iPad key, starting at first activation.' : platform === 'android' ? 'One calendar month per Android key, starting at first activation.' : 'Choose your phone to see the right key and access period.';
-  $('platform-summary').textContent = platform ? `You are buying an ${platformName(platform)} key. It only activates MYCAM for ${platform === 'ios' ? 'iOS / iPadOS' : 'Android'}.` : 'Android and iPhone keys are separate. Choose your phone before buying.';
-  $('platform-consent').textContent = platform ? `I am buying an ${platformName(platform)} key for ${platformName(platform)} only.` : 'I have selected the correct phone platform.';
+  $('key-duration').textContent = platform === 'ios' ? '30 days per key, starting at first activation.' : platform === 'android' ? 'One calendar month per key, starting at first activation.' : 'Choose the device you want to activate. Your purchased keys stay in your account.';
+  $('platform-consent').textContent = platform ? `I am buying the ${platformName(platform)} key.` : '';
   show('crypto-note',Boolean(platform)&&provider === 'nowpayments');
   show('paystack-note',prices?.providers.includes(provider) && provider === 'paystack');
   show('bitcoin-note',prices?.providers.includes(provider) && provider === BITCOIN_PROVIDER);
   const enabled=Boolean(prices?.enabled && prices.providers.includes(provider));
-  $('buy-keys').disabled = working || !enabled;
-  $('buy-keys').textContent = !platform?'Choose Android or iPhone':enabled?`Buy ${platformName(platform)} ${quantity === 1 ? 'key' : 'keys'} with ${providerName(provider)}`:'Key sales currently unavailable';
-}
-function selectPlatform(value) {
-  platform=['android','ios'].includes(value)?value:null;
-  document.querySelectorAll('[name=platform]').forEach(input => {input.checked=input.value===platform;});
-  $('key-consent').checked=false;quote();
-  const url=new URL(location.href);if(platform) url.searchParams.set('platform',platform);else url.searchParams.delete('platform');history.replaceState(null,'',url);
+  $('buy-keys').disabled = locked || !enabled || !$('key-consent').checked;
+  $('buy-keys').textContent = !platform?'Choose your device first':enabled?`Buy ${platformName(platform)} ${quantity === 1 ? 'key' : 'keys'} with ${providerName(provider)}`:'Key sales currently unavailable';
 }
 async function loadCatalog() {
   const fetchCatalog=async endpoint=>{const response=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(30000)});if(!response.ok) throw new Error('Prices are unavailable. Refresh prices before buying.');return response.json();};
@@ -163,11 +158,18 @@ function checkoutWindow() {
   if (win) { win.opener = null; win.document.title = 'Preparing secure checkout'; win.document.body.textContent = 'Preparing your secure checkout...'; }
   return win;
 }
-function launchCheckout(result, win) {
+function resumePayment(label, value, url, className) {
+  const button = node('button', label, className);
+  button.type = 'button';
+  button.onclick = () => confirmOrderPlatform(value, () => window.open(url, '_blank', 'noopener,noreferrer'));
+  return button;
+}
+function launchCheckout(result, win, keyPlatform) {
   if (!safeCheckout(result.invoiceUrl)) { win?.close(); throw new Error('Unexpected payment link. Contact support.'); }
   if (win) win.location.replace(result.invoiceUrl);
   notice('Checkout is ready. Your purchase will appear here after payment is verified.');
-  const link = node('a', 'Open secure checkout', 'text-link'); link.href = result.invoiceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+  const link = keyPlatform ? resumePayment('Open secure checkout', keyPlatform, result.invoiceUrl, 'plain-link') : node('a', 'Open secure checkout', 'text-link');
+  if (!keyPlatform) { link.href = result.invoiceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; }
   $('store-status').append(document.createElement('br'), link);
 }
 function renderKeys(keys, append = false) {
@@ -177,7 +179,7 @@ function renderKeys(keys, append = false) {
     const row = node('article', null, 'wallet-item'), details = node('div');
     details.append(node('strong', `${platformName(key.platform)} key`, 'key-platform-label'),node('span', statusNames[key.status] || key.status, 'status-badge'));
     if (key.code) details.append(node('code', key.code));
-    details.append(node('p', key.accessUntilMillis ? `Access ends ${date(key.accessUntilMillis)}` : (key.platform === 'ios' ? '30 days from first activation. iPhone / iPad only.' : 'One calendar month from activation. Android only.')));
+    details.append(node('p', key.accessUntilMillis ? `Access ends ${date(key.accessUntilMillis)}` : (key.platform === 'ios' ? '30 days from first activation. Use on iPhone, iPad or Mac.' : 'One calendar month from activation. Use on Android or Windows.')));
     row.append(details);
     if (key.code) {
       const copy = node('button', 'Copy', 'button small outline'); copy.type = 'button';
@@ -198,7 +200,8 @@ function bitcoinOrder(value, prior = {}) {
 function renderAccountOrders() {
   const android = new Map((account?.orders || []).map(order => [order.orderId, {...order, platform: 'android'}]));
   for (const order of bitcoinOrders.values()) android.set(order.orderId, order);
-  renderOrders([...android.values(), ...(iosAccount?.orders || [])].sort((a,b) => b.createdAtMillis-a.createdAtMillis));
+  const ios = (iosAccount?.orders || []).map(order => ({...order, platform: 'ios'}));
+  renderOrders([...android.values(), ...ios].sort((a,b) => b.createdAtMillis-a.createdAtMillis));
 }
 function renderBitcoinInvoice() {
   const invoice = bitcoinOrders.get(activeBitcoinOrderId);
@@ -221,9 +224,9 @@ function renderBitcoinInvoice() {
     creating: 'Your Bitcoin invoice is being prepared. Check payment to refresh.',
     awaiting_payment: 'Use the Bitcoin network and pay the network fee separately. Your keys appear after two confirmations.',
     underpaid: 'Bitcoin received so far: ' + (received !== null ? bitcoinAmount(received) + ' BTC. Send only the remaining amount before the deadline.' : 'check payment for the remaining amount.'),
-    confirming: 'Payment received. Your Android keys will appear in My keys after two confirmations.',
+    confirming: 'Payment received. Your Android / Windows keys will appear in My keys after two confirmations.',
     review: 'This payment needs review. Email willizbruce@outlook.com with the order reference before sending more Bitcoin.',
-    issued: 'Your Android keys are ready in My keys.',
+    issued: 'Your Android / Windows keys are ready in My keys.',
     expired: 'This payment window has closed. If you sent Bitcoin, check payment or contact support with the order reference.',
   };
   $('bitcoin-status').textContent = expired ? 'Payment window closed' : bitcoinStatusNames[invoice.status];
@@ -297,16 +300,20 @@ function renderOrders(orders) {
     actions.append(node('span', statusLabel || order.paymentStatus, 'status-badge'));
     if (order.provider === BITCOIN_PROVIDER) {
       const open = node('button', 'Open Bitcoin invoice', 'button small outline'); open.type = 'button';
-      open.onclick = () => work(open, async () => {
+      const openInvoice = () => work(open, async () => {
         const result = await api('status', { orderId: order.orderId }, BITCOIN_ENDPOINT);
         activeBitcoinOrderId = order.orderId;
         rememberBitcoinInvoice(result, order);
         $('bitcoin-invoice-title').focus();
         if (result.status === 'issued') await loadAccount();
       });
+      open.onclick = () => ['creating', 'awaiting_payment', 'underpaid'].includes(order.status)
+        ? confirmOrderPlatform('android', openInvoice) : openInvoice();
       actions.append(open);
     } else if (!['finished', 'refunded', 'expired', 'failed'].includes(order.paymentStatus)) {
-      if (checkoutProviders.has(order.provider) && safeCheckout(order.invoiceUrl)) { const link = node('a', 'Continue payment', 'plain-link'); link.href = order.invoiceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; actions.append(link); }
+      if (checkoutProviders.has(order.provider) && safeCheckout(order.invoiceUrl)) {
+        actions.append(resumePayment('Continue payment', order.platform, order.invoiceUrl, 'plain-link'));
+      }
       const check = node('button', 'Check payment', 'button small outline'); check.type = 'button';
       check.onclick = () => work(check, async () => { const result = await keyApi(order.platform,'keys.check', { orderId: order.orderId }); await loadAccount();
         notice(result.issued ? 'Payment verified. Your keys are ready in My keys.' : result.verification === 'unavailable' ? 'Provider verification is unavailable. Do not pay again; retry shortly.' : 'Payment checked. Keys appear once the full payment is verified.'); }); actions.append(check);
@@ -363,7 +370,7 @@ async function loadAccount() {
     if(android.status==='fulfilled') account=android.value;
     if(ios.status==='fulfilled') iosAccount=ios.value;
     keyCursor=account?.nextCursor;
-    renderKeys([...(account?.keys||[]).map(key=>({...key,platform:'android'})),...(iosAccount?.keys||[])]);
+    renderKeys([...(account?.keys||[]).map(key=>({...key,platform:'android'})),...(iosAccount?.keys||[]).map(key=>({...key,platform:'ios'}))]);
     renderAccountOrders();
     if(android.status==='fulfilled') renderProject(account.project);
     show('more-keys',Boolean(keyCursor));show('verification',!auth.currentUser?.emailVerified);
@@ -417,10 +424,13 @@ $('reload-prices').onclick = () => work($('reload-prices'), async () => {
 $('bitcoin-close').onclick = () => { activeBitcoinOrderId = null; renderBitcoinInvoice(); };
 $('bitcoin-refresh').onclick = () => work($('bitcoin-refresh'), refreshBitcoinInvoice);
 $('bitcoin-show-keys').onclick = () => work($('bitcoin-show-keys'), async () => { view('wallet', true); await loadAccount(); });
-document.querySelectorAll('[name=platform]').forEach(el => el.onchange = () => {if(!working) selectPlatform(el.value);});
+$('key-form').addEventListener('platformchange', quote);
+$('key-consent').onchange = quote;
 document.querySelectorAll('[name=provider]').forEach(el => el.onchange = () => {$('key-consent').checked=false;quote();}); $('quantity').oninput = quote;
 $('key-form').onsubmit = event => {
-  event.preventDefault(); if (!auth.currentUser) return openAuth('orders');
+  event.preventDefault();
+  if (working || !hasConfirmedPlatform() || !$('key-consent').checked) return;
+  if (!auth.currentUser) return openAuth('orders');
   if (!auth.currentUser.emailVerified) { notice('Verify your email in My account first.', true); return view('orders', true); }
   const selectedPlatform=platform, prices=currentPrices(), provider=selectedProvider();
   if (working || !selectedPlatform || !prices?.enabled || !prices.providers.includes(provider)) return;
@@ -442,7 +452,7 @@ $('key-form').onsubmit = event => {
     }
     const result = await keyApi(selectedPlatform,'keys.checkout', { provider, ...checkoutData });
     keyCheckoutRequest.orderId = result.orderId;
-    launchCheckout(result, win);
+    launchCheckout(result, win, selectedPlatform);
   } catch (error) { win?.close(); throw error; }
     view('orders', true); await loadAccount();
   });
@@ -465,8 +475,11 @@ $('message-form').onsubmit = event => { event.preventDefault(); if (!project) re
 $('new-project').onclick = () => { projectRequestId = null; $('gold-form').reset(); renderProject(null); };
 $('older-messages').onclick = () => work($('older-messages'), () => loadThread(true));
 $('more-keys').onclick = () => work($('more-keys'), async () => { const epoch = accountEpoch, next = await api('account', { cursor: keyCursor });
-  if (epoch !== accountEpoch) return; renderKeys(next.keys || [], true); keyCursor = next.nextCursor; show('more-keys', Boolean(keyCursor)); });
+  if (epoch !== accountEpoch) return; renderKeys((next.keys || []).map(key=>({...key,platform:'android'})), true); keyCursor = next.nextCursor; show('more-keys', Boolean(keyCursor)); });
+let previousUser;
 onAuthStateChanged(auth, user => {
+  if (previousUser && previousUser !== user?.uid) clearPlatform();
+  previousUser = user?.uid;
   accountEpoch++; account = null; iosAccount = null; keyCheckoutRequest = null; project = null; keyCursor = null; chatCursor = null; projectRequestId = null; messageRequestId = null;
   activeBitcoinOrderId = null; bitcoinOrders.clear(); bitcoinOrdersVersion++; renderBitcoinInvoice();
   $('wallet-list').replaceChildren(); $('order-list').replaceChildren(); $('messages').replaceChildren(); $('brief').value = ''; $('message').value = ''; $('telegram').value = '';
@@ -489,7 +502,7 @@ setInterval(async () => {
 window.addEventListener('focus', () => { if (auth.currentUser && !working) loadAccount().catch(error => notice(errorMessage(error), true)); });
 if (location.hash === '#gold') pendingView = 'project';
 if (location.hash === '#referrals' || new URL(location.href).searchParams.has('ref')) pendingView = 'referrals';
-selectPlatform(new URL(location.href).searchParams.get('platform'));
+quote();
 void loadBitcoinConfig();
 loadCatalog().catch(error => { $('buy-keys').textContent = 'Prices unavailable'; notice(errorMessage(error), true); });
 icons();

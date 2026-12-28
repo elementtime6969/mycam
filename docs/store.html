@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MYCAM Store | Keys, Gold &amp; Referrals</title>
-  <meta name="description" content="Choose Android or iPhone / iPad activation keys, manage your purchases, and discuss a separate custom app or website project with MYCAM Gold.">
+  <meta name="description" content="Choose a MYCAM key for Android and Windows or for iPhone, iPad and Mac. Manage purchases and discuss custom projects with MYCAM Gold.">
   <meta name="theme-color" content="#101311"><link rel="icon" href="assets/mycam-logo.png">
-  <link rel="stylesheet" href="assets/site.css?v=20261010-store"><link rel="stylesheet" href="assets/store.css?v=20261205-bitcoin-checkout">
-  <script src="assets/lucide.min.js" defer></script><script type="module" src="assets/store.js?v=20261205-bitcoin-checkout"></script>
+  <link rel="stylesheet" href="assets/site.css?v=20261010-store"><link rel="stylesheet" href="assets/store.css?v=device-confirmation-1">
+  <script src="assets/lucide.min.js" defer></script>
+  <script type="module" src="assets/key-platform.js?v=1"></script>
+  <script type="module" src="assets/store.js?v=device-confirmation-1"></script>
 </head>
 <body class="store-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -22,28 +24,28 @@
     <div class="store-products">
       <section class="key-product" id="keys" aria-labelledby="keys-heading">
         <div class="product-kicker"><i data-lucide="key-round"></i><span>MYCAM PRO</span><span class="product-tag">ACTIVATION KEY</span></div>
-        <h2 id="keys-heading">Your phone.<br>Your key.</h2>
-        <p id="key-duration">Choose your phone to see the right key and access period. Your purchased keys stay in your account.</p>
+        <h2 id="keys-heading">Choose your key</h2>
+        <p id="key-duration">Choose the device you want to activate. Your purchased keys stay in your account.</p>
         <div class="key-price"><strong id="key-price">&mdash;</strong><span id="key-currency">GBP / key</span></div>
         <form id="key-form">
-          <fieldset class="platform-options" id="key-platforms"><legend>1. Which phone is this key for?</legend>
-            <label><input type="radio" name="platform" value="android" required><span><strong>Android</strong><small>MYCAM for Android</small></span><i data-lucide="smartphone"></i></label>
-            <label><input type="radio" name="platform" value="ios" required><span><strong>iPhone / iPad</strong><small>MYCAM for iOS / iPadOS</small></span><i data-lucide="tablet-smartphone"></i></label>
+          <fieldset class="platform-options" id="key-platforms" disabled><legend>1. Which device is this key for?</legend>
+            <label><input type="radio" name="platform" value="android" required aria-haspopup="dialog" aria-controls="platform-dialog"><span><strong>Android / Windows</strong><small>Android phones and tablets, Windows PCs</small></span><i data-lucide="smartphone"></i></label>
+            <label><input type="radio" name="platform" value="ios" required aria-haspopup="dialog" aria-controls="platform-dialog"><span><strong>iPhone / iPad / Mac</strong><small>Includes MacBook</small></span><i data-lucide="tablet-smartphone"></i></label>
           </fieldset>
-          <p id="platform-summary" class="platform-summary" role="status">Android and iPhone keys are separate. Choose your phone before buying.</p>
+          <p id="platform-summary" class="platform-summary" role="status">Select a key and confirm it works on your device before paying.</p>
           <p class="purchase-note">Buying for iPhone or iPad? <a href="ios-setup.html">Check the iOS setup and compatibility guide</a> before paying.</p>
-          <fieldset class="payment-options" id="key-methods"><legend>2. Payment method</legend>
+          <fieldset class="payment-options" id="key-methods" disabled><legend>2. Payment method</legend>
             <label><input type="radio" name="provider" value="nowpayments" checked> <span>Crypto <small>BTC + supported currencies</small></span></label>
             <label id="paystack-option" hidden><input type="radio" name="provider" value="paystack"> <span>Paystack <small>Nigerian &amp; international cards · NGN</small></span></label>
             <label id="bitcoin-option" hidden><input type="radio" name="provider" value="btcpay" disabled> <span>Bitcoin direct <small>BTC on the Bitcoin network</small></span></label>
           </fieldset>
-          <div class="purchase-total"><label for="quantity">Keys <input id="quantity" type="number" min="1" max="50" step="1" value="1" required></label><span>Total <strong id="key-total">&mdash;</strong></span></div>
-          <label class="check-line"><input id="key-consent" type="checkbox" required><span><span id="platform-consent">I have selected the correct phone platform.</span> I accept the <a href="terms.html" target="_blank" rel="noopener">terms</a> and <a href="refunds.html" target="_blank" rel="noopener">refund policy</a>. This is a one-time key purchase, not a recurring subscription.</span></label>
+          <div class="purchase-total"><label for="quantity">Keys <input id="quantity" type="number" min="1" max="50" step="1" value="1" required disabled></label><span>Total <strong id="key-total">&mdash;</strong></span></div>
+          <label class="check-line"><input id="key-consent" type="checkbox" required disabled><span><span id="platform-consent"></span> I accept the <a href="terms.html" target="_blank" rel="noopener">terms</a> and <a href="refunds.html" target="_blank" rel="noopener">refund policy</a>. This is a one-time key purchase, not a recurring subscription.</span></label>
           <button class="button mint wide" id="buy-keys" type="submit" disabled>Loading prices&hellip;</button>
           <p class="purchase-note" id="crypto-note">Send the full amount shown by NOWPayments. Exchange or network fees must not reduce the amount received. Partial payments do not issue keys.</p>
           <p class="purchase-note" id="paystack-note" hidden>Paystack checkout is in naira. For an international card, your bank handles currency conversion and may charge conversion fees.</p>
-          <p class="purchase-note" id="bitcoin-note" hidden>Checkout gives you an exact BTC amount and receiving address. Your Android keys appear in My keys after two Bitcoin confirmations.</p>
-          <p class="purchase-note" id="ios-quantity-note" hidden>iPhone / iPad keys are sold one at a time. Each IOS key provides 30 days from first activation. Enter it in MYCAM on your iPhone or iPad.</p>
+          <p class="purchase-note" id="bitcoin-note" hidden>Checkout gives you an exact BTC amount and receiving address. Your Android / Windows keys appear in My keys after two Bitcoin confirmations.</p>
+          <p class="purchase-note" id="ios-quantity-note" hidden>iPhone / iPad / Mac keys are sold one at a time. Enter your key in MYCAM on your iPhone, iPad or Mac.</p>
           <button class="plain-link" id="reload-prices" type="button">Refresh prices</button>
         </form>
       </section>
@@ -140,6 +142,29 @@
     </section>
   </main>
   <footer class="store-footer"><div class="wrap"><a href="./">Back to MYCAM</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refunds.html">Refunds</a><a href="mailto:willizbruce@outlook.com">Get more information</a></div></footer>
+  <dialog id="platform-dialog" aria-labelledby="platform-title" aria-describedby="platform-compatibility platform-limit platform-question">
+    <div class="platform-dialog-top">
+      <span><i data-lucide="key-round" aria-hidden="true"></i> Confirm your MYCAM key</span>
+      <button class="icon-button" id="platform-close" type="button" aria-label="Cancel key selection"><i data-lucide="x" aria-hidden="true"></i></button>
+    </div>
+    <h2 id="platform-title" tabindex="-1" autofocus></h2>
+    <div id="platform-compatibility">
+      <div class="key-compatibility supported">
+        <i data-lucide="circle-check" aria-hidden="true"></i>
+        <div><span>Works on</span><strong id="platform-supported"></strong></div>
+      </div>
+      <div class="key-compatibility unsupported">
+        <i data-lucide="circle-x" aria-hidden="true"></i>
+        <div><span>Does not work on</span><strong id="platform-unsupported"></strong></div>
+      </div>
+    </div>
+    <p id="platform-limit">One device at a time. Moving a key transfers the remaining access.</p>
+    <p id="platform-question">Do you agree to these device limits?</p>
+    <div class="platform-dialog-actions">
+      <button class="button outline" type="button" id="platform-decline">No, go back</button>
+      <button class="button mint" type="button" id="platform-agree">Yes, I agree</button>
+    </div>
+  </dialog>
   <dialog id="auth-dialog" aria-labelledby="auth-title"><form id="auth-form">
     <div class="auth-top"><h2 id="auth-title">Welcome back</h2><button class="icon-button" type="button" id="close-auth" title="Close sign in" aria-label="Close sign in"><i data-lucide="x"></i></button></div>
     <div class="auth-modes"><button type="button" data-auth="signin" aria-pressed="true">Sign in</button><button type="button" data-auth="register" aria-pressed="false">Create account</button></div>

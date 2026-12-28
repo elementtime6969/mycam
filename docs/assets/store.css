@@ -20,4 +20,45 @@
 .bitcoin-payment-fields button{padding:0;margin-left:auto;white-space:nowrap}
 #bitcoin-wallet-link,.bitcoin-invoice-actions{margin-top:16px}
 .bitcoin-invoice [hidden]{display:none}
+.platform-options,.platform-options label,.platform-options span{min-width:0}
+.platform-options strong{display:block;line-height:1.35}
+.platform-options small{line-height:1.45}
+.platform-options label:has(:focus-visible){outline:2px solid var(--mint);outline-offset:3px}
+.platform-options:disabled label{cursor:default}
+.store-page:has(#platform-dialog[open]){overflow:hidden}
+#platform-dialog{
+  width:min(480px,calc(100% - 32px));padding:clamp(20px,5vw,30px);
+  border:1px solid #405046;border-radius:18px;background:#151b17;
+  max-height:calc(100dvh - 28px);box-shadow:0 28px 90px #0009;
+}
+#platform-dialog::backdrop{background:#040906cc;backdrop-filter:blur(6px)}
+.platform-dialog-top,.platform-dialog-top span,.key-compatibility{display:flex;align-items:center;gap:10px}
+.platform-dialog-top{justify-content:space-between;margin-bottom:12px}
+.platform-dialog-top span{font-size:13px;font-weight:650;color:var(--mint);line-height:1.35}
+.platform-dialog-top .icon-button{border-color:transparent;margin:-6px -6px -6px 0}
+.platform-dialog-top .icon-button:hover{background:#ffffff0d}
+#platform-title{font-size:clamp(23px,5.8vw,29px);line-height:1.2;margin:0 0 20px;outline:none}
+#platform-compatibility{display:grid;gap:10px}
+.key-compatibility{align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid;border-radius:10px}
+.key-compatibility.supported{color:var(--mint);border-color:#365a44;background:#1b3024}
+.key-compatibility.unsupported{color:#ffb5a6;border-color:#6b413a;background:#30201d}
+.key-compatibility .lucide{margin-top:1px;width:21px;height:21px;stroke-width:2}
+.key-compatibility span,.key-compatibility strong{display:block;line-height:1.4}
+.key-compatibility span{font-size:14px;font-weight:650}
+.key-compatibility strong{margin-top:3px;font-size:17px;color:var(--ink)}
+#platform-limit{font-size:13px;line-height:1.5;margin:14px 0 20px;color:#bac6bf}
+#platform-question{color:var(--ink);font-size:16px;font-weight:650;margin-bottom:14px;line-height:1.4}
+.platform-dialog-actions{display:grid;grid-template-columns:1fr 1.2fr;gap:10px}
+.platform-dialog-actions .button{padding:12px 10px;min-height:48px}
+@media(max-width:520px){
+  .platform-options label{padding:14px 10px;gap:8px}
+  .platform-options .lucide{display:none}
+  #platform-dialog{padding:20px}
+  .key-compatibility{padding:12px;gap:10px}
+  .key-compatibility strong{font-size:16px}
+}
+@media(max-width:365px){
+  .platform-options,.platform-dialog-actions{grid-template-columns:1fr}
+  .platform-options label{min-height:68px}
+}
 @media(max-width:480px){.bitcoin-invoice{padding:16px}.bitcoin-payment-fields dd{align-items:flex-start;flex-direction:column}.bitcoin-payment-fields button{margin-left:0}}
